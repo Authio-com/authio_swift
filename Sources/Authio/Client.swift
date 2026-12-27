@@ -24,6 +24,8 @@ public enum Authio {
         /// - Parameter publishableKey: project's `pk_live_…` or
         ///   `pk_test_…` key from the Authio dashboard. Safe to embed in
         ///   the app binary.
+        /// - Parameter projectId: the project's `proj_…` id. Every sign-in
+        ///   call is scoped by it.
         /// - Parameter apiURL: defaults to production. Override for
         ///   self-hosted or testing.
         /// - Parameter urlSession: inject a custom URLSession (or a
@@ -32,16 +34,21 @@ public enum Authio {
         ///   change the service identifier.
         public init(
             publishableKey: String,
-            apiURL: URL = URL(string: "https://api.authio.com")!,
+            projectId: String,
+            apiURL: URL = URL(string: "https://identity.authio.com")!,
             urlSession: URLSession = .shared,
             keychain: AuthioKeychain = AuthioKeychain()
         ) throws {
             guard !publishableKey.isEmpty else {
                 throw AuthioError.missingPublishableKey
             }
+            guard !projectId.isEmpty else {
+                throw AuthioError.missingProjectId
+            }
             self.http = HTTPClient(
                 baseURL: apiURL,
                 publishableKey: publishableKey,
+                projectId: projectId,
                 session: urlSession,
                 userAgent: "authio-swift/0.2.0"
             )
@@ -54,6 +61,7 @@ public enum Authio {
         /// real URLSession.
         internal init(
             publishableKey: String,
+            projectId: String,
             apiURL: URL,
             session: URLSessionProtocol,
             keychain: AuthioKeychain = AuthioKeychain()
@@ -61,9 +69,13 @@ public enum Authio {
             guard !publishableKey.isEmpty else {
                 throw AuthioError.missingPublishableKey
             }
+            guard !projectId.isEmpty else {
+                throw AuthioError.missingProjectId
+            }
             self.http = HTTPClient(
                 baseURL: apiURL,
                 publishableKey: publishableKey,
+                projectId: projectId,
                 session: session,
                 userAgent: "authio-swift/0.2.0"
             )

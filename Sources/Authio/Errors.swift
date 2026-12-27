@@ -8,6 +8,8 @@ import Foundation
 public enum AuthioError: Error, Equatable, Sendable {
     /// SDK was constructed without a publishable key.
     case missingPublishableKey
+    /// SDK was constructed without a project id.
+    case missingProjectId
     /// The hosted-UI redirect handed back an error rather than a token.
     case oauthRejected(code: String, description: String?)
     /// Native passkey ceremony cancelled by the user, or the platform
@@ -32,6 +34,7 @@ extension AuthioError {
     public var code: String {
         switch self {
         case .missingPublishableKey:           return "missing_publishable_key"
+        case .missingProjectId:                return "missing_project_id"
         case .oauthRejected(let c, _):         return c
         case .passkeyCancelled:                return "passkey_cancelled"
         case .passkeyFailed:                   return "passkey_failed"

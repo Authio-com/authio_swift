@@ -11,7 +11,7 @@ final class JwtVerifierTests: XCTestCase {
         let x = publicKey.rawRepresentation.base64URLEncodedString()
 
         let headerJSON = #"{"alg":"EdDSA","kid":"test_kid","typ":"JWT"}"#
-        let payloadJSON = #"{"sub":"user_1","iss":"https://api.authio.com","aud":"authio","exp":4102444800}"#
+        let payloadJSON = #"{"sub":"user_1","iss":"https://identity.authio.com","aud":"authio","exp":4102444800}"#
         let header = Data(headerJSON.utf8).base64URLEncodedString()
         let payload = Data(payloadJSON.utf8).base64URLEncodedString()
         let signingInput = Data((header + "." + payload).utf8)
@@ -25,7 +25,7 @@ final class JwtVerifierTests: XCTestCase {
         mock.responses = [(200, jwks)]
 
         let verifier = JwtVerifier(
-            apiURL: URL(string: "https://api.authio.com")!,
+            apiURL: URL(string: "https://identity.authio.com")!,
             session: mock
         )
         let ok = try await verifier.verify(accessToken: token)
@@ -40,7 +40,7 @@ final class JwtVerifierTests: XCTestCase {
         let x = publicKey.rawRepresentation.base64URLEncodedString()
 
         let header = Data(#"{"alg":"EdDSA","kid":"k1","typ":"JWT"}"#.utf8).base64URLEncodedString()
-        let payload = Data(#"{"sub":"u","iss":"https://api.authio.com","aud":"authio","exp":1}"#.utf8)
+        let payload = Data(#"{"sub":"u","iss":"https://identity.authio.com","aud":"authio","exp":1}"#.utf8)
             .base64URLEncodedString()
         let signingInput = Data((header + "." + payload).utf8)
         let sig = try privateKey.signature(for: signingInput).base64URLEncodedString()
@@ -50,7 +50,7 @@ final class JwtVerifierTests: XCTestCase {
         mock.responses = [(200, Data("""
         {"keys":[{"kty":"OKP","crv":"Ed25519","kid":"k1","x":"\(x)","alg":"EdDSA"}]}
         """.utf8))]
-        let verifier = JwtVerifier(apiURL: URL(string: "https://api.authio.com")!, session: mock)
+        let verifier = JwtVerifier(apiURL: URL(string: "https://identity.authio.com")!, session: mock)
         let ok = try await verifier.verify(accessToken: token)
         XCTAssertFalse(ok)
     }

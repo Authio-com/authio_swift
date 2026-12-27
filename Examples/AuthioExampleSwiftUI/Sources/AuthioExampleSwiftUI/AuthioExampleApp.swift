@@ -10,15 +10,17 @@ import SwiftUI
 import Authio
 
 /// Production: replace with your project's `pk_live_…` publishable key.
-/// Dev/staging: use a `pk_test_…` key against `https://api.authio.com`
+/// Dev/staging: use a `pk_test_…` key against `https://identity.authio.com`
 /// or your local auth-core.
 public enum AuthioExampleConfig {
+    public static let projectId =
+        ProcessInfo.processInfo.environment["AUTHIO_PROJECT_ID"] ?? "proj_replace_me"
     public static let publishableKey =
         ProcessInfo.processInfo.environment["AUTHIO_PUBLISHABLE_KEY"]
         ?? "pk_test_REPLACE_ME"
     public static let apiURL =
         URL(string: ProcessInfo.processInfo.environment["AUTHIO_API_URL"]
-                    ?? "https://api.authio.com")!
+                    ?? "https://identity.authio.com")!
     /// Your app's custom URL scheme for deep-link callbacks. Register
     /// this in Info.plist (`CFBundleURLTypes`).
     public static let redirectURI = "authioexample://auth-callback"
@@ -38,6 +40,7 @@ public final class AuthioStore: ObservableObject {
     public init() throws {
         self.client = try Authio.Client(
             publishableKey: AuthioExampleConfig.publishableKey,
+            projectId: AuthioExampleConfig.projectId,
             apiURL: AuthioExampleConfig.apiURL
         )
         // Restore any saved session from Keychain on launch.

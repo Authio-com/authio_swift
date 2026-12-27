@@ -18,6 +18,10 @@ Apple / GitHub / GitLab / Slack / LinkedIn), and first-class multi-org
 sessions — a single user identity can belong to many organizations and
 switch between them in-session.
 
+> **Not released yet.** There is no tagged version. Authio only returns users
+> to `https://` addresses today, so the magic-link and OAuth flows below, which
+> return to an app scheme such as `myapp://`, do not complete.
+
 ## Install
 
 Add Authio to your Xcode project:
@@ -63,7 +67,7 @@ import AuthenticationServices
 
 let authio = try Authio.Client(
     publishableKey: "pk_live_…",
-    apiURL: URL(string: "https://api.authio.com")!
+    projectId: "proj_…"
 )
 
 // Sign in with a passkey

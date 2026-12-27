@@ -7,6 +7,7 @@ final class OAuthCallbackTests: XCTestCase {
     func testParseSuccessfulCallback() throws {
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: MockURLSession()
         )
@@ -26,6 +27,7 @@ final class OAuthCallbackTests: XCTestCase {
     func testParseProviderRejection() throws {
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: MockURLSession()
         )
@@ -43,6 +45,7 @@ final class OAuthCallbackTests: XCTestCase {
     func testParseMissingTokens() throws {
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: MockURLSession()
         )

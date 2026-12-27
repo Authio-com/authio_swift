@@ -26,15 +26,17 @@ extension URLSession: URLSessionProtocol {
 final class HTTPClient: @unchecked Sendable {
     let baseURL: URL
     let publishableKey: String
+    let projectId: String
     let session: URLSessionProtocol
     let userAgent: String
 
-    init(baseURL: URL, publishableKey: String, session: URLSessionProtocol, userAgent: String) {
+    init(baseURL: URL, publishableKey: String, projectId: String, session: URLSessionProtocol, userAgent: String) {
         // Trim trailing slash so appendingPathComponent doesn't double-slash.
         var s = baseURL.absoluteString
         while s.hasSuffix("/") { s.removeLast() }
         self.baseURL = URL(string: s) ?? baseURL
         self.publishableKey = publishableKey
+        self.projectId = projectId
         self.session = session
         self.userAgent = userAgent
     }
@@ -62,6 +64,8 @@ final class HTTPClient: @unchecked Sendable {
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(publishableKey, forHTTPHeaderField: "X-Authio-Publishable-Key")
+        req.setValue(projectId, forHTTPHeaderField: "X-Authio-Project")
+        req.setValue(userAgent, forHTTPHeaderField: "X-Authio-SDK")
         if let bearer { req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         for (k, v) in extraHeaders { req.setValue(v, forHTTPHeaderField: k) }
         if let body {

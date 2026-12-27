@@ -110,6 +110,12 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(opts.publicKey.allowCredentials?.first?.id, "Y3JlZF8x")
     }
 
+    func testPasskeyOptionsDTODecodeUnwrapped() throws {
+        let json = Data(#"{"challenge":"Y2hhbGxlbmdl","rpId":"auth.example.com"}"#.utf8)
+        let opts = try JSONDecoder().decode(PasskeyOptionsDTO.self, from: json)
+        XCTAssertEqual(opts.publicKey.rpId, "auth.example.com")
+    }
+
     func testPasskeyOptionsDTODecodeRegister() throws {
         let json = """
         {

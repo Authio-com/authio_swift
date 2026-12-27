@@ -206,6 +206,16 @@ struct SessionEnvelopeDTO: Decodable {
 struct PasskeyOptionsDTO: Decodable {
     let publicKey: PublicKey
 
+    private enum CodingKeys: String, CodingKey { case publicKey }
+
+    /// auth-core sends the options object itself; the W3C examples wrap
+    /// it in `publicKey`. Accept both.
+    init(from decoder: Decoder) throws {
+        let wrapped = try decoder.container(keyedBy: CodingKeys.self)
+        publicKey = try wrapped.decodeIfPresent(PublicKey.self, forKey: .publicKey)
+            ?? PublicKey(from: decoder)
+    }
+
     struct PublicKey: Decodable {
         let challenge: String                // base64url
         let rp: RelyingParty?                // present on register
