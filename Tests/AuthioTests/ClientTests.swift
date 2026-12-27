@@ -3,8 +3,19 @@ import XCTest
 
 final class ClientTests: XCTestCase {
 
+    func testRequiresProjectId() {
+        XCTAssertThrowsError(try Authio.Client(publishableKey: "pk_test_x", projectId: "")) { err in
+            XCTAssertEqual((err as? AuthioError)?.code, "missing_project_id")
+        }
+    }
+
+    func testDefaultsToIdentityHost() throws {
+        let c = try Authio.Client(publishableKey: "pk_test_x", projectId: "proj_test")
+        XCTAssertEqual(c.http.baseURL.absoluteString, "https://identity.authio.com")
+    }
+
     func testInitRejectsEmptyPublishableKey() {
-        XCTAssertThrowsError(try Authio.Client(publishableKey: "")) { err in
+        XCTAssertThrowsError(try Authio.Client(publishableKey: "", projectId: "proj_test")) { err in
             XCTAssertEqual((err as? AuthioError)?.code, "missing_publishable_key")
         }
     }
@@ -13,6 +24,7 @@ final class ClientTests: XCTestCase {
         let mock = MockURLSession()
         let c = try Authio.Client(
             publishableKey: "pk_test_xyz",
+            projectId: "proj_test",
             apiURL: URL(string: "https://custom.example.com/")!,
             session: mock
         )
@@ -27,6 +39,7 @@ final class ClientTests: XCTestCase {
         mock.responses = [(202, Data("{}".utf8))]
         let c = try Authio.Client(
             publishableKey: "pk_live_abc",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: mock
         )
@@ -39,6 +52,7 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(req.url?.path, "/v1/auth/magic-link/send")
         XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(req.value(forHTTPHeaderField: "X-Authio-Publishable-Key"), "pk_live_abc")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-Authio-Project"), "proj_test")
         let body = try XCTUnwrap(req.httpBody)
         let parsed = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(parsed["destination"] as? String, "alice@example.com")
@@ -61,6 +75,7 @@ final class ClientTests: XCTestCase {
         mock.responses = [(200, body)]
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: mock
         )
@@ -80,6 +95,7 @@ final class ClientTests: XCTestCase {
     func testConsumeMagicLinkCallbackMissingToken() async throws {
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: MockURLSession()
         )
@@ -101,6 +117,7 @@ final class ClientTests: XCTestCase {
         mock.responses = [(429, body)]
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: mock
         )
@@ -136,6 +153,7 @@ final class ClientTests: XCTestCase {
         mock.responses = [(200, body)]
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: mock
         )
@@ -160,6 +178,7 @@ final class ClientTests: XCTestCase {
         let mock = MockURLSession()
         let c = try Authio.Client(
             publishableKey: "pk_test_x",
+            projectId: "proj_test",
             apiURL: URL(string: "https://api.authio.com")!,
             session: mock
         )

@@ -35,7 +35,7 @@ final class JwtVerifier: @unchecked Sendable {
 
     init(
         apiURL: URL,
-        issuer: String = "https://api.authio.com",
+        issuer: String = "https://identity.authio.com",
         audience: String = "authio",
         cacheMaxAge: TimeInterval = 600,
         cooldown: TimeInterval = 30,

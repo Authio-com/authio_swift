@@ -56,7 +56,7 @@ extension Authio.Client {
         )
         urlBuilder?.queryItems = [
             URLQueryItem(name: "redirect_uri",     value: redirectURI),
-            URLQueryItem(name: "publishable_key",  value: http.publishableKey),
+            URLQueryItem(name: "project_id",       value: http.projectId),
         ]
         guard let authURL = urlBuilder?.url else {
             throw AuthioError.oauthRejected(code: "invalid_url", description: nil)
