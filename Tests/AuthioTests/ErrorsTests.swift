@@ -10,8 +10,8 @@ final class ErrorsTests: XCTestCase {
         XCTAssertEqual(AuthioError.missingPublishableKey.code,
                        "missing_publishable_key")
         XCTAssertEqual(AuthioError.passkeyCancelled.code, "passkey_cancelled")
-        XCTAssertEqual(AuthioError.missingMagicLinkToken.code,
-                       "missing_magic_link_token")
+        XCTAssertEqual(AuthioError.invalidSignInLink.code,
+                       "invalid_sign_in_link")
         XCTAssertEqual(AuthioError.sessionExpired.code, "session_expired")
     }
 

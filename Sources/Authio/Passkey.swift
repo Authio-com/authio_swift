@@ -51,7 +51,8 @@ extension Authio.Client {
         let options: PasskeyOptionsDTO = try await http.send(
             "POST",
             "/v1/auth/passkey/login/options",
-            body: OptionsReq(email: email)
+            body: OptionsReq(email: email),
+            extraHeaders: passkeyHeaders
         )
         let assertion = try await PasskeyCeremony.login(
             options: options.publicKey, anchor: presentationAnchor
@@ -71,7 +72,8 @@ extension Authio.Client {
         let options: PasskeyOptionsDTO = try await http.send(
             "POST",
             "/v1/auth/passkey/register/options",
-            body: OptionsReq(email: email)
+            body: OptionsReq(email: email),
+            extraHeaders: passkeyHeaders
         )
         let attestation = try await PasskeyCeremony.register(
             options: options.publicKey, anchor: presentationAnchor
@@ -124,7 +126,8 @@ extension Authio.Client {
         let env: SessionEnvelopeDTO = try await http.send(
             "POST",
             "/v1/auth/passkey/login/verify",
-            body: req
+            body: req,
+            extraHeaders: passkeyHeaders
         )
         return env.toSession()
     }
@@ -163,7 +166,8 @@ extension Authio.Client {
         let env: SessionEnvelopeDTO = try await http.send(
             "POST",
             "/v1/auth/passkey/register/verify",
-            body: req
+            body: req,
+            extraHeaders: passkeyHeaders
         )
         return env.toSession()
     }

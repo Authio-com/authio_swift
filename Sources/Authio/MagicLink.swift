@@ -1,29 +1,20 @@
 // MagicLink.swift — email/SMS magic-link flow.
 //
-// Two halves:
-//   1. sendMagicLink(destination:redirectURI:) — fire-and-forget POST.
-//      Server sends the email/SMS containing a URL that opens the
-//      caller's app via a custom-scheme deep link.
-//   2. consumeMagicLinkCallback(url:) — the app's URL handler hands us
-//      the deep-link URL. We pull out `token`, exchange it at the
-//      server, return the session.
-//
-// The server-side callback endpoint historically returned a 302 redirect
-// for browsers; we ask it to JSON-respond by sending
-// `Accept: application/json` (HTTPClient sets that header by default).
+//   1. sendMagicLink(destination:redirectURI:) asks the server to send a link.
+//   2. The person taps it. The browser opens Authio, which redirects to the
+//      app's custom scheme with a one-time code.
+//   3. consumeMagicLinkCallback(url:) exchanges that code for a session.
 
 import Foundation
 
 extension Authio.Client {
 
-    /// Send a one-time magic link to `destination`. The server emits
-    /// the email/SMS asynchronously; this call returns once the request
-    /// is accepted (typically <100ms).
+    /// Send a one-time magic link to `destination`. This call returns once the
+    /// request is accepted.
     ///
-    /// `redirectURI` is what the server embeds in the link's `redirect`
-    /// query param; when the user opens the link the server redirects
-    /// here with the session token attached. Use a custom scheme
-    /// (`myapp://auth-callback`) so iOS routes back into your app.
+    /// `redirectURI` is where the person lands after tapping the link. Use a
+    /// custom scheme with a name after the slashes (`myapp://auth-callback`) so
+    /// iOS routes back into your app.
     public func sendMagicLink(
         destination: String,
         redirectURI: String,
@@ -33,47 +24,47 @@ extension Authio.Client {
             let destination: String
             let redirectUri: String
             let organizationId: String?
+            let nonce: String
 
             enum CodingKeys: String, CodingKey {
                 case destination
                 case redirectUri    = "redirect_uri"
                 case organizationId = "organization_id"
+                case nonce          = "client_state_nonce"
             }
         }
-        let _: EmptyResponse = try await http.send(
-            "POST",
-            "/v1/auth/magic-link/send",
-            body: Req(
-                destination: destination,
-                redirectUri: redirectURI,
-                organizationId: organizationId
+        let pending = try PendingSignIn(redirectURI: redirectURI)
+        try keychain.add(pending)
+        do {
+            let _: EmptyResponse = try await http.send(
+                "POST",
+                "/v1/auth/magic-link/send",
+                body: Req(
+                    destination: destination,
+                    redirectUri: pending.redirectURI,
+                    organizationId: organizationId,
+                    nonce: pending.nonce
+                )
             )
-        )
+        } catch {
+            try? keychain.remove(pending)
+            throw error
+        }
     }
 
-    /// Exchange a magic-link callback URL for a session. Call this from
-    /// the app's `onOpenURL` / Scene delegate URL handler.
+    /// Exchange a magic-link callback URL for a session. Call this from the
+    /// app's `onOpenURL` / Scene delegate URL handler.
     ///
-    /// The URL is expected to look like:
-    /// `myapp://auth-callback?token=<one-time-token>` — that token is
-    /// what the link's `?token=` carries; the app's deep-link handler
-    /// preserves it.
+    /// Throws `AuthioError.invalidSignInLink` when this device did not ask for
+    /// the link, or asked too long ago. After a failed exchange the same URL can be
+    /// passed again.
     public func consumeMagicLinkCallback(url: URL) async throws -> AuthioSession {
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        let token = components?.queryItems?.first(where: { $0.name == "token" })?.value
-        guard let token, !token.isEmpty else {
-            throw AuthioError.missingMagicLinkToken
-        }
-        // Server may return either the envelope JSON (mobile path; we ask
-        // for it via Accept: application/json) OR a 302 with a session
-        // cookie (browser path; URLSession won't follow a custom-scheme
-        // redirect, so we'd get an error). We tell URLSession to look
-        // for JSON by setting the Accept header explicitly.
-        let env: SessionEnvelopeDTO = try await http.send(
-            "GET",
-            "/v1/auth/magic-link/callback?token=\(token)",
-            extraHeaders: ["Accept": "application/json"]
-        )
-        return env.toSession()
+        let link = try SignInLink(url)
+        guard let pending = try keychain.pendingSignIns().first(where: { $0.nonce == link.nonce })
+        else { throw AuthioError.invalidSignInLink }
+        // Kept until it succeeds: the code survives a failed exchange.
+        let session = try await redeem(link, for: pending)
+        try? keychain.remove(pending)
+        return session
     }
 }

@@ -4,15 +4,12 @@
 // sessions are picked up automatically).
 //
 // Flow:
-//   1. Build {apiURL}/v1/auth/oauth/{provider}/authorize?redirect_uri=…
-//   2. Hand to ASWebAuthenticationSession with `callbackURLScheme`
-//      pulled from `redirectURI` (everything before `://`).
-//   3. The session resolves with a callback URL of shape
-//      `myapp://auth-callback?access_token=…&session_id=…`
-//      (or `?error=…&error_description=…` on rejection).
-//   4. Parse, build the session locally without needing a follow-up
-//      server call — the access_token and session_id are everything
-//      the SDK needs for subsequent API calls.
+//   1. Open {apiURL}/v1/auth/oauth/{provider}/authorize in
+//      ASWebAuthenticationSession, with `callbackURLScheme` pulled from
+//      `redirectURI` (everything before `://`).
+//   2. The session resolves with `myapp://auth-callback?code=…` (or
+//      `?error=…&error_description=…` on rejection).
+//   3. Exchange the one-time code for a session (see PendingSignIn.swift).
 
 #if canImport(AuthenticationServices) && (os(iOS) || os(macOS) || os(visionOS))
 
@@ -44,64 +41,30 @@ extension Authio.Client {
         presentationAnchor: ASPresentationAnchor,
         prefersEphemeralWebBrowserSession: Bool = false
     ) async throws -> AuthioSession {
-        guard let scheme = redirectURI.components(separatedBy: "://").first,
-              !scheme.isEmpty else {
-            throw AuthioError.oauthRejected(
-                code: "invalid_redirect_uri",
-                description: "redirectURI must use a custom URL scheme"
-            )
-        }
-        var urlBuilder = URLComponents(
-            string: http.baseURL.absoluteString + "/v1/auth/oauth/\(provider.rawValue)/authorize"
-        )
-        urlBuilder?.queryItems = [
-            URLQueryItem(name: "redirect_uri",     value: redirectURI),
-            URLQueryItem(name: "project_id",       value: http.projectId),
-        ]
-        guard let authURL = urlBuilder?.url else {
+        let pending = try PendingSignIn(redirectURI: redirectURI)
+        guard let authURL = oauthURL(provider: provider, pending: pending) else {
             throw AuthioError.oauthRejected(code: "invalid_url", description: nil)
         }
-
         let callbackURL = try await OAuthWebSession.run(
             url: authURL,
-            scheme: scheme,
+            scheme: pending.redirectURI.components(separatedBy: "://")[0],
             anchor: presentationAnchor,
             ephemeral: prefersEphemeralWebBrowserSession
         )
-        return try parseOAuthCallback(callbackURL)
+        return try await redeem(SignInLink(callbackURL), for: pending)
     }
 
-    /// Visible for testing — parses the redirect query params into a
-    /// fully-formed AuthioSession or throws AuthioError.oauthRejected.
-    internal func parseOAuthCallback(_ url: URL) throws -> AuthioSession {
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        let items = components?.queryItems ?? []
-        func q(_ name: String) -> String? {
-            items.first(where: { $0.name == name })?.value
-        }
-        if let errCode = q("error") {
-            throw AuthioError.oauthRejected(
-                code: errCode,
-                description: q("error_description")
-            )
-        }
-        guard let access = q("access_token"),
-              let sid    = q("session_id") else {
-            throw AuthioError.oauthRejected(
-                code: "missing_tokens",
-                description: "callback URL missing access_token or session_id"
-            )
-        }
-        let expiresIn = Int(q("expires_in") ?? "") ?? 900
-        return AuthioSession(
-            sessionId:    sid,
-            userId:       q("user_id") ?? "",
-            orgId:        q("org_id"),
-            role:         q("role"),
-            accessToken:  access,
-            refreshToken: q("refresh_token"),
-            expiresAt:    Date().addingTimeInterval(TimeInterval(expiresIn))
+    /// The browser can't send our headers, so the project goes in the URL.
+    func oauthURL(provider: OAuthProvider, pending: PendingSignIn) -> URL? {
+        var url = URLComponents(
+            string: http.baseURL.absoluteString + "/v1/auth/oauth/\(provider.rawValue)/authorize"
         )
+        url?.queryItems = [
+            URLQueryItem(name: "redirect_uri",       value: pending.redirectURI),
+            URLQueryItem(name: "project_id",         value: http.projectId),
+            URLQueryItem(name: "client_state_nonce", value: pending.nonce),
+        ]
+        return url?.url
     }
 }
 

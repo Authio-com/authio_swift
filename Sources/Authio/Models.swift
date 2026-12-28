@@ -159,40 +159,41 @@ public struct AuthioSession: Codable, Equatable, Sendable {
 // These are internal but kept here so the wire mapping is one file.
 // =====================================================================
 
-/// Mirror of auth-core's `session.Envelope`. Always returned by the
-/// passkey verify, magic-link consume, and oauth callback endpoints.
+/// The parts of auth-core's `session.Envelope` a session is made of. Always
+/// returned by the passkey verify, code exchange, and select-org endpoints.
 struct SessionEnvelopeDTO: Decodable {
-    let sessionId: String
-    let accessToken: String
-    let refreshToken: String?
-    let expiresAt: Date
-    let user: User?
-    let activeOrganization: Organization?
-    let activeRole: String?
-    let memberships: [MembershipWithOrg]?
+    private struct Ref: Decodable { let id: String }
 
-    enum CodingKeys: String, CodingKey {
+    private let session: AuthioSession
+
+    private enum CodingKeys: String, CodingKey {
+        case decision, user
         case sessionId = "session_id"
         case accessToken = "access_token"
         case refreshToken = "refresh_token"
         case expiresAt = "expires_at"
-        case user
         case activeOrganization = "active_organization"
         case activeRole = "active_role"
-        case memberships
     }
 
-    func toSession() -> AuthioSession {
-        AuthioSession(
-            sessionId: sessionId,
-            userId: user?.id ?? "",
-            orgId: activeOrganization?.id,
-            role: activeRole,
-            accessToken: accessToken,
-            refreshToken: refreshToken,
-            expiresAt: expiresAt
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // A risky sign-in is answered with a challenge instead of a session.
+        if try c.decodeIfPresent(String.self, forKey: .decision) == "step_up" {
+            throw AuthioError.stepUpRequired
+        }
+        session = AuthioSession(
+            sessionId: try c.decode(String.self, forKey: .sessionId),
+            userId: try c.decodeIfPresent(Ref.self, forKey: .user)?.id ?? "",
+            orgId: try c.decodeIfPresent(Ref.self, forKey: .activeOrganization)?.id,
+            role: try c.decodeIfPresent(String.self, forKey: .activeRole),
+            accessToken: try c.decode(String.self, forKey: .accessToken),
+            refreshToken: try c.decodeIfPresent(String.self, forKey: .refreshToken),
+            expiresAt: try c.decode(Date.self, forKey: .expiresAt)
         )
     }
+
+    func toSession() -> AuthioSession { session }
 }
 
 /// Auth-core's `PublicKeyCredentialCreationOptions` / `RequestOptions`
