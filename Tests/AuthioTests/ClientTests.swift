@@ -124,6 +124,31 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(parsed["organization_id"] as? String, "org_target")
     }
 
+    /// The server answers with a bare array.
+    func testListMyOrganizations() async throws {
+        let mock = MockURLSession()
+        mock.responses = [(200, Data("""
+        [{
+          "id": "mem_1", "project_id": "p", "user_id": "user_1", "organization_id": "org_1",
+          "role": "admin", "status": "active", "joined_at": "2026-01-01T00:00:00.123456Z",
+          "invited_by": null, "last_active_at": null, "preferred_login_method": null,
+          "organization": {"id": "org_1", "project_id": "p", "name": "Acme", "slug": "acme",
+                           "created_at": "2026-01-01T00:00:00Z"}
+        }]
+        """.utf8))]
+        let c = try Authio.Client(
+            publishableKey: "pk_test_x",
+            projectId: "proj_test",
+            apiURL: URL(string: "https://identity.authio.com")!,
+            session: mock
+        )
+        let orgs = try await c.listMyOrganizations(session: AuthioSession(
+            sessionId: "s", userId: "user_1", orgId: nil, role: nil,
+            accessToken: "t", refreshToken: nil, expiresAt: Date()
+        ))
+        XCTAssertEqual(orgs.first?.organization.name, "Acme")
+    }
+
     func testVerifyFastPathOnExpiredSession() async throws {
         let mock = MockURLSession()
         let c = try Authio.Client(

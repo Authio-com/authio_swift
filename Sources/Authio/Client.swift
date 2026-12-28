@@ -117,13 +117,11 @@ public enum Authio {
         public func listMyOrganizations(
             session: AuthioSession
         ) async throws -> [MembershipWithOrg] {
-            struct Response: Decodable { let data: [MembershipWithOrg] }
-            let r: Response = try await http.send(
+            try await http.send(
                 "GET",
                 "/v1/me/organizations",
                 bearer: session.accessToken
             )
-            return r.data
         }
 
         /// Pivot the session to a different organization the user is a
