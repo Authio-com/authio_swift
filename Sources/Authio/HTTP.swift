@@ -94,6 +94,8 @@ final class HTTPClient: @unchecked Sendable {
         }
         do {
             return try AuthioJSON.decoder.decode(T.self, from: data)
+        } catch let error as AuthioError {
+            throw error
         } catch {
             throw AuthioError.decodeFailed(message: String(describing: error))
         }

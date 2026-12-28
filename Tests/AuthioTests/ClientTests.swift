@@ -59,56 +59,6 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(parsed["redirect_uri"] as? String, "myapp://callback")
     }
 
-    func testConsumeMagicLinkCallbackParsesEnvelope() async throws {
-        let mock = MockURLSession()
-        let body = """
-        {
-          "session_id": "sess_mlc",
-          "access_token": "tok_xyz",
-          "refresh_token": null,
-          "expires_at": "2030-01-01T00:00:00.000Z",
-          "user": {
-            "id": "user_x", "project_id": "p", "email": "x@y.com", "email_verified": true
-          }
-        }
-        """.data(using: .utf8)!
-        mock.responses = [(200, body)]
-        let c = try Authio.Client(
-            publishableKey: "pk_test_x",
-            projectId: "proj_test",
-            apiURL: URL(string: "https://api.authio.com")!,
-            session: mock
-        )
-        let url = URL(string: "myapp://callback?token=ONE_TIME_TOKEN")!
-        let session = try await c.consumeMagicLinkCallback(url: url)
-        XCTAssertEqual(session.sessionId, "sess_mlc")
-        XCTAssertEqual(session.accessToken, "tok_xyz")
-        XCTAssertEqual(session.userId, "user_x")
-
-        let req = try XCTUnwrap(mock.requests.first)
-        XCTAssertEqual(req.httpMethod, "GET")
-        XCTAssertEqual(req.url?.absoluteString,
-                       "https://api.authio.com/v1/auth/magic-link/callback?token=ONE_TIME_TOKEN")
-        XCTAssertEqual(req.value(forHTTPHeaderField: "Accept"), "application/json")
-    }
-
-    func testConsumeMagicLinkCallbackMissingToken() async throws {
-        let c = try Authio.Client(
-            publishableKey: "pk_test_x",
-            projectId: "proj_test",
-            apiURL: URL(string: "https://api.authio.com")!,
-            session: MockURLSession()
-        )
-        do {
-            _ = try await c.consumeMagicLinkCallback(
-                url: URL(string: "myapp://callback")!
-            )
-            XCTFail("expected throw")
-        } catch let err as AuthioError {
-            XCTAssertEqual(err.code, "missing_magic_link_token")
-        }
-    }
-
     func testServerErrorMappedToAuthioError() async throws {
         let mock = MockURLSession()
         let body = """

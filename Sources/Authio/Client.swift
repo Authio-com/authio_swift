@@ -19,6 +19,7 @@ public enum Authio {
 
         let http: HTTPClient
         public let keychain: AuthioKeychain
+        let passkeyHeaders: [String: String]
         private let jwtVerifier: JwtVerifier
 
         /// - Parameter publishableKey: project's `pk_live_…` or
@@ -26,6 +27,10 @@ public enum Authio {
         ///   the app binary.
         /// - Parameter projectId: the project's `proj_…` id. Every sign-in
         ///   call is scoped by it.
+        /// - Parameter passkeyOrigin: the https origin your passkeys belong
+        ///   to, e.g. `https://example.com`: the `webcredentials:` domain in
+        ///   your Associated Domains. Apps send no Origin header, so passkeys
+        ///   need this.
         /// - Parameter apiURL: defaults to production. Override for
         ///   self-hosted or testing.
         /// - Parameter urlSession: inject a custom URLSession (or a
@@ -35,6 +40,7 @@ public enum Authio {
         public init(
             publishableKey: String,
             projectId: String,
+            passkeyOrigin: String? = nil,
             apiURL: URL = URL(string: "https://identity.authio.com")!,
             urlSession: URLSession = .shared,
             keychain: AuthioKeychain = AuthioKeychain()
@@ -53,6 +59,7 @@ public enum Authio {
                 userAgent: "authio-swift/0.2.0"
             )
             self.keychain = keychain
+            self.passkeyHeaders = passkeyOrigin.map { ["X-Authio-Origin": $0] } ?? [:]
             self.jwtVerifier = JwtVerifier(apiURL: apiURL, session: urlSession)
         }
 
@@ -62,6 +69,7 @@ public enum Authio {
         internal init(
             publishableKey: String,
             projectId: String,
+            passkeyOrigin: String? = nil,
             apiURL: URL,
             session: URLSessionProtocol,
             keychain: AuthioKeychain = AuthioKeychain()
@@ -80,6 +88,7 @@ public enum Authio {
                 userAgent: "authio-swift/0.2.0"
             )
             self.keychain = keychain
+            self.passkeyHeaders = passkeyOrigin.map { ["X-Authio-Origin": $0] } ?? [:]
             self.jwtVerifier = JwtVerifier(apiURL: apiURL, session: session)
         }
 

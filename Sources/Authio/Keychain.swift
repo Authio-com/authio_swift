@@ -27,7 +27,10 @@ public struct AuthioKeychain: Sendable {
 
     /// Persist `session` under `account`. Replaces any existing entry.
     public func store(_ session: AuthioSession, account: String = "default") throws {
-        let data = try AuthioJSON.encoder.encode(session)
+        try write(AuthioJSON.encoder.encode(session), account: account)
+    }
+
+    func write(_ data: Data, account: String) throws {
         let query: [String: Any] = [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -50,6 +53,15 @@ public struct AuthioKeychain: Sendable {
 
     /// Returns the stored session for `account`, or nil if not present.
     public func load(account: String = "default") throws -> AuthioSession? {
+        guard let data = try read(account: account) else { return nil }
+        do {
+            return try AuthioJSON.decoder.decode(AuthioSession.self, from: data)
+        } catch {
+            throw AuthioError.decodeFailed(message: "keychain payload corrupt: \(error)")
+        }
+    }
+
+    func read(account: String) throws -> Data? {
         let query: [String: Any] = [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -63,12 +75,7 @@ public struct AuthioKeychain: Sendable {
         if status != errSecSuccess {
             throw AuthioError.keychainError(status: status)
         }
-        guard let data = item as? Data else { return nil }
-        do {
-            return try AuthioJSON.decoder.decode(AuthioSession.self, from: data)
-        } catch {
-            throw AuthioError.decodeFailed(message: "keychain payload corrupt: \(error)")
-        }
+        return item as? Data
     }
 
     /// Removes the stored session. No-op if not present.

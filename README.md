@@ -18,10 +18,6 @@ Apple / GitHub / GitLab / Slack / LinkedIn), and first-class multi-org
 sessions — a single user identity can belong to many organizations and
 switch between them in-session.
 
-> **Not released yet.** There is no tagged version. Authio only returns users
-> to `https://` addresses today, so the magic-link and OAuth flows below, which
-> return to an app scheme such as `myapp://`, do not complete.
-
 ## Install
 
 Add Authio to your Xcode project:
@@ -67,7 +63,8 @@ import AuthenticationServices
 
 let authio = try Authio.Client(
     publishableKey: "pk_live_…",
-    projectId: "proj_…"
+    projectId: "proj_…",
+    passkeyOrigin: "https://example.com" // only for passkeys: your website
 )
 
 // Sign in with a passkey
@@ -111,6 +108,11 @@ try await authio.sendMagicLink(
     }
 }
 ```
+
+The link only works on the device that asked for it, within 15 minutes. This
+stops someone signing a person into the wrong account by sending them a link.
+`redirectURI` needs a name after the slashes: `myapp://auth-callback`, not
+`myapp:///auth-callback`.
 
 ### OAuth (system-managed in-app browser)
 ```swift
