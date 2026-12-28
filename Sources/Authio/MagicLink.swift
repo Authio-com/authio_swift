@@ -56,21 +56,15 @@ extension Authio.Client {
     /// app's `onOpenURL` / Scene delegate URL handler.
     ///
     /// Throws `AuthioError.invalidSignInLink` when this device did not ask for
-    /// the link, or asked too long ago. After a network or server failure the
-    /// same URL can be passed again.
+    /// the link, or asked too long ago. After a failed exchange the same URL can be
+    /// passed again.
     public func consumeMagicLinkCallback(url: URL) async throws -> AuthioSession {
         let link = try SignInLink(url)
         guard let pending = try keychain.pendingSignIns().first(where: { $0.nonce == link.nonce })
         else { throw AuthioError.invalidSignInLink }
-        do {
-            let session = try await redeem(link, for: pending)
-            try? keychain.remove(pending)
-            return session
-        } catch let error as AuthioError {
-            if case .requestFailed(let status, _, _, _) = error, (400..<500).contains(status) {
-                try? keychain.remove(pending)
-            }
-            throw error
-        }
+        // Kept until it succeeds: the code survives a failed exchange.
+        let session = try await redeem(link, for: pending)
+        try? keychain.remove(pending)
+        return session
     }
 }

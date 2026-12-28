@@ -85,10 +85,12 @@ final class PendingSignInTests: XCTestCase {
         XCTAssertEqual(mock.requests.count, before)
     }
 
-    func testTheSameLinkCanBeRetriedAfterAServerFailure() async throws {
+    func testTheSameLinkCanBeRetriedAfterAFailure() async throws {
         let url = try await requestLink()
-        mock.responses.append((503, Data(#"{"code":"unavailable"}"#.utf8)))
-        await assertRefused(url, "unavailable")
+        for status in [429, 503] {
+            mock.responses.append((status, Data(#"{"code":"try_again"}"#.utf8)))
+            await assertRefused(url, "try_again")
+        }
         mock.responses.append((200, envelope))
         _ = try await client.consumeMagicLinkCallback(url: url)
     }
